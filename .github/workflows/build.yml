@@ -1,0 +1,33 @@
+name: Build APK
+on:
+  workflow_run:
+    workflows: ["Unpack"]
+    types: [completed]
+  workflow_dispatch:
+jobs:
+  build:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check project is unpacked
+        id: check
+        run: |
+          if [ -f settings.gradle.kts ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; else echo "ready=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-java@v4
+        if: steps.check.outputs.ready == 'true'
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.check.outputs.ready == 'true'
+        with:
+          gradle-version: 8.9
+      - name: Build debug APK
+        if: steps.check.outputs.ready == 'true'
+        run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        if: steps.check.outputs.ready == 'true'
+        with:
+          name: mocklab-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
